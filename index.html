@@ -198,6 +198,20 @@ let loginAttempts = 0,
   lastLoginAttempt = 0;
 let visibleCount = 10;
 const ITEMS_PER_PAGE = 10;
+let userPickedTab = false;
+function syncToolTabs() {
+  document.querySelectorAll(".tool-tab").forEach((t, i) => {
+    t.classList.toggle("active", currentTab === "free" ? i === 0 : i === 1);
+  });
+}
+function autoPickToolsTab() {
+  if (userPickedTab || !allToolsArray.length) return;
+  const hasFree = allToolsArray.some((t) => t.type === "free" || t.isFree === true);
+  const hasPaid = allToolsArray.some((t) => !(t.type === "free" || t.isFree === true));
+  if (!hasFree && hasPaid) currentTab = "paid";
+  else if (hasFree) currentTab = "free";
+  syncToolTabs();
+}
 let activeCoupon = null;
 let settings = {
   registrationBonus: 100,
@@ -975,6 +989,7 @@ const userApp = {
           return { id: k, ...t };
         })
         .filter(Boolean);
+      autoPickToolsTab();
       this.renderTools();
     });
     db.ref("banners").on("value", (snap) => {
@@ -1012,21 +1027,17 @@ const userApp = {
     if (url && url !== "") window.open(safeUrl(url), "_blank");
   },
   showFree() {
+    userPickedTab = true;
     currentTab = "free";
     visibleCount = 10;
-    document
-      .querySelectorAll(".tool-tab")
-      .forEach((t) => t.classList.remove("active"));
-    event.target.classList.add("active");
+    syncToolTabs();
     this.renderTools();
   },
   showPaid() {
+    userPickedTab = true;
     currentTab = "paid";
     visibleCount = 10;
-    document
-      .querySelectorAll(".tool-tab")
-      .forEach((t) => t.classList.remove("active"));
-    event.target.classList.add("active");
+    syncToolTabs();
     this.renderTools();
   },
   loadMore() {
@@ -1129,8 +1140,11 @@ const userApp = {
     grid.className = "tools-grid";
     const visibleTools = filteredTools.slice(0, visibleCount);
     if (!visibleTools.length) {
+      const paidCount = allToolsArray.filter((t) => !(t.type === "free" || t.isFree === true)).length;
       grid.innerHTML =
-        '<div style="text-align:center;padding:2rem;grid-column:1/-1;font-family:var(--font-hacker);font-size:.85rem">✨ No tools</div>';
+        currentTab === "free" && paidCount
+          ? '<div style="text-align:center;padding:2rem;grid-column:1/-1;font-family:var(--font-hacker);font-size:.85rem">✨ Abhi koi Free tool nahi hai.<br><br><button class="btn-unlock-small" onclick="userApp.showPaid()">💎 Premium Tools dekho (' + paidCount + ')</button></div>'
+          : '<div style="text-align:center;padding:2rem;grid-column:1/-1;font-family:var(--font-hacker);font-size:.85rem">✨ No tools</div>';
       document.getElementById("loadingMore").classList.add("hidden");
       return;
     }
@@ -1375,7 +1389,7 @@ userApp.renderTools=function(){
   filteredTools=list;
   const visible=list.slice(0,visibleCount);
   grid.className="tools-grid";
-  if(!visible.length){grid.innerHTML='<div style="text-align:center;padding:2rem;grid-column:1/-1;font-family:var(--font-hacker);font-size:.85rem">✨ '+esc(t("No tools"))+'</div>';$("loadingMore")?.classList.add("hidden");return;}
+  if(!visible.length){const paidCount=allToolsArray.filter(x=>!(x.type==="free"||x.isFree===true)).length;grid.innerHTML=(currentTab==="free"&&paidCount&&!search&&!cat&&!favOnly)?'<div style="text-align:center;padding:2rem;grid-column:1/-1;font-family:var(--font-hacker);font-size:.85rem">✨ Abhi koi Free tool nahi hai.<br><br><button class="btn-unlock-small" onclick="userApp.showPaid()">💎 Premium Tools dekho ('+paidCount+')</button></div>':'<div style="text-align:center;padding:2rem;grid-column:1/-1;font-family:var(--font-hacker);font-size:.85rem">✨ '+esc(t("No tools"))+'</div>';$("loadingMore")?.classList.add("hidden");return;}
   grid.innerHTML=visible.map(x=>userApp.renderToolCard(x)).join("");
   grid.querySelectorAll(".tool-card").forEach((card,i)=>{
     const tool=visible[i]; if(!tool)return;
